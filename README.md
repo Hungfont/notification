@@ -245,6 +245,91 @@ notification.sender.zalo.enabled=false
 notification.sender.zalo.access-token=${ZALO_ACCESS_TOKEN}
 ```
 
+## Dynamic Configuration Loading
+
+The project loads configuration dynamically through a **ConfigRepository** port with multiple strategy implementations combined by a **CompositeConfigRepository**.
+
+### Sources and Priority
+
+Active sources are combined with the following priority (highest first):
+
+1. **VaultConfigRepository** – secrets store (API keys, credentials), priority ≈ 300
+2. **DatabaseConfigRepository** – runtime configuration stored in a table, priority ≈ 200
+3. **PropertiesConfigRepository** – Spring `Environment` (application.properties/yaml), priority ≈ 100
+
+All lookups go through CompositeConfigRepository:
+
+- `get(key)` → iterates repositories in priority order and returns the first non-empty value
+- `getByPrefix(prefix)` → merges values from all sources, where higher priority overwrites lower ones
+- `getKeys()` → union of keys across all sources
+
+### Wiring in ApplicationConfig
+
+The composite repository is created in [src/main/java/com/sample/notif/infrastructure/config/ApplicationConfig.java](src/main/java/com/sample/notif/infrastructure/config/ApplicationConfig.java):
+
+```java
+@Bean
+public ConfigRepository configRepository(Environment environment) {
+  return CompositeConfigRepository.builder()
+    .addRepository(new PropertiesConfigRepository(environment, 100))
+    // Add DatabaseConfigRepository and VaultConfigRepository as needed
+    .build();
+}
+```
+
+To enable additional sources, extend the builder:
+
+```java
+@Bean
+public ConfigRepository configRepository(Environment environment, JdbcTemplate jdbcTemplate) {
+  return CompositeConfigRepository.builder()
+    .addRepository(new PropertiesConfigRepository(environment, 100))
+    .addRepository(new DatabaseConfigRepository(jdbcTemplate, "notification_config", 200, 60_000L))
+    // .addRepository(new VaultConfigRepository(vaultUrl, vaultToken, 300))
+    .build();
+}
+```
+
+### Database-backed Configuration
+
+DatabaseConfigRepository reads configuration from a table (default `notification_config`) and caches it in memory:
+
+- Query: `SELECT config_key, config_value FROM notification_config WHERE active = true`
+- Values are loaded into a `ConcurrentHashMap` cache
+- Cache is refreshed lazily every `cacheTimeMs` (default 60 seconds)
+
+Example table definition:
+
+```sql
+CREATE TABLE notification_config (
+  config_key   VARCHAR(255) PRIMARY KEY,
+  config_value TEXT         NOT NULL,
+  active       BOOLEAN      NOT NULL DEFAULT TRUE,
+  description  VARCHAR(500),
+  created_at   TIMESTAMP,
+  updated_at   TIMESTAMP
+);
+```
+
+Storing a key in this table allows overriding the same key from application.properties without restarting the application (after cache refresh).
+
+### Vault / Secret Store
+
+VaultConfigRepository is a placeholder adapter for secret managers (e.g., HashiCorp Vault, AWS Secrets Manager):
+
+- Marked available only when `vaultUrl` and `vaultToken` are configured
+- Uses an in-memory cache (`secretsCache`) for fetched secrets
+- Intended for sensitive values (passwords, API keys) that should not live in properties or database
+
+You can plug in a real vault client in this class without touching the domain.
+
+### Why This Design
+
+- **Hexagonal Architecture** – domain depends only on ConfigRepository port
+- **Open/Closed Principle** – add/replace sources (Redis, Consul, etc.) by implementing ConfigRepository
+- **Dynamic overrides** – database (or vault) can override properties at runtime
+- **Centralized resolution** – a single composite entry point defines precedence and merge rules
+
 ## Quick Start
 
 ### Prerequisites

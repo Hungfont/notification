@@ -27,7 +27,7 @@ public class ScheduleValidator extends AbstractNotificationValidator {
     protected ValidationResult doValidate(NotificationAggregate notification) {
         // Only validate if notification is scheduled
         if (!notification.isScheduled()) {
-            return ValidationResult.valid();
+            return ValidationResult.success();
         }
         
         Instant scheduledAt = notification.getScheduledAt();
@@ -64,6 +64,6 @@ public class ScheduleValidator extends AbstractNotificationValidator {
             );
         }
         
-        return ValidationResult.valid();
+        return ValidationResult.success();
     }
 }

@@ -1,6 +1,7 @@
 # Notification System
 
 Enterprise-grade multi-channel notification system built with Spring Boot 3 and JDK 21.
+Follows **Domain-Driven Design (DDD)** and **Hexagonal Architecture** principles.
 
 ## Architecture
 
@@ -36,37 +37,213 @@ Enterprise-grade multi-channel notification system built with Spring Boot 3 and 
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+## Hexagonal Architecture (Ports & Adapters)
+
+```
+                    ┌─────────────────────────────────────────────┐
+                    │              INFRASTRUCTURE                  │
+                    │  ┌───────────────────────────────────────┐  │
+   Inbound          │  │           APPLICATION                 │  │          Outbound
+   Adapters         │  │  ┌─────────────────────────────────┐  │  │          Adapters
+                    │  │  │           DOMAIN                │  │  │
+ ┌────────────┐     │  │  │                                 │  │  │     ┌────────────┐
+ │ REST API   │────►│  │  │  ┌───────────┐  ┌───────────┐  │  │  │────►│ SMTP/SES   │
+ └────────────┘     │  │  │  │ Aggregate │  │  Domain   │  │  │  │     └────────────┘
+                    │  │  │  │           │  │  Service  │  │  │  │
+ ┌────────────┐     │  │  │  └───────────┘  └───────────┘  │  │  │     ┌────────────┐
+ │ Scheduler  │────►│  │  │                                 │  │  │────►│ Twilio SMS │
+ └────────────┘     │  │  │  ┌───────────┐  ┌───────────┐  │  │  │     └────────────┘
+                    │  │  │  │ Validator │  │   Event   │  │  │  │
+ ┌────────────┐     │  │  │  │   Chain   │  │ Publisher │  │  │  │     ┌────────────┐
+ │ Event Bus  │────►│  │  │  └───────────┘  └───────────┘  │  │  │────►│ Firebase   │
+ └────────────┘     │  │  │                                 │  │  │     └────────────┘
+                    │  │  └─────────────────────────────────┘  │  │
+                    │  └───────────────────────────────────────┘  │     ┌────────────┐
+                    │                                              │────►│ PostgreSQL │
+                    └─────────────────────────────────────────────┘     └────────────┘
+```
+
+## Project Structure (DDD + Hexagonal)
+
+```
+src/main/java/com/sample/notif/
+├── application/                              # APPLICATION LAYER
+│   ├── facade/                               # Facade pattern (simplified API)
+│   │   └── NotificationFacade.java
+│   ├── port/
+│   │   └── inbound/                          # Input ports (use cases)
+│   │       ├── SendNotificationUseCase.java
+│   │       ├── QueryNotificationUseCase.java
+│   │       ├── ManageNotificationUseCase.java
+│   │       └── ManageTemplateUseCase.java
+│   └── service/                              # Application services
+│       ├── NotificationApplicationService.java
+│       ├── NotificationOrchestrator.java
+│       ├── NotificationQueryService.java
+│       └── TemplateApplicationService.java
+│
+├── domain/                                   # DOMAIN LAYER (Core Business Logic)
+│   ├── aggregate/
+│   │   ├── notification/                     # Notification Aggregate Root
+│   │   │   ├── NotificationAggregate.java
+│   │   │   ├── NotificationContent.java
+│   │   │   ├── NotificationId.java
+│   │   │   ├── NotificationMetadata.java
+│   │   │   ├── RecipientId.java
+│   │   │   └── event/                        # Domain Events
+│   │   │       ├── NotificationCreatedEvent.java
+│   │   │       ├── NotificationSentEvent.java
+│   │   │       └── NotificationFailedEvent.java
+│   │   └── template/                         # Template Aggregate Root
+│   │       ├── TemplateAggregate.java
+│   │       ├── TemplateContent.java
+│   │       └── TemplateId.java
+│   ├── port/
+│   │   └── outbound/                         # Output ports (domain interfaces)
+│   │       ├── NotificationRepository.java
+│   │       ├── TemplateRepository.java
+│   │       ├── NotificationSenderPort.java
+│   │       ├── NotificationSenderFactory.java
+│   │       ├── RateLimiterPort.java
+│   │       ├── TemplateRendererPort.java
+│   │       ├── ConfigRepository.java
+│   │       └── DomainEventPublisher.java
+│   ├── service/                              # Domain services
+│   │   └── NotificationDomainService.java
+│   ├── shared/
+│   │   ├── enums/                            # Domain enums
+│   │   └── event/                            # Base event classes
+│   └── validation/                           # Validators (Chain of Responsibility)
+│       ├── ValidatorChain.java
+│       ├── NotificationValidator.java
+│       ├── RequiredFieldsValidator.java
+│       ├── RecipientFormatValidator.java
+│       ├── ContentLengthValidator.java
+│       └── ScheduleValidator.java
+│
+├── infrastructure/                           # INFRASTRUCTURE LAYER
+│   ├── adapter/
+│   │   ├── inbound/                          # Driving adapters (input)
+│   │   │   ├── rest/                         # REST controllers
+│   │   │   │   ├── NotificationController.java
+│   │   │   │   ├── TemplateController.java
+│   │   │   │   └── GlobalExceptionHandler.java
+│   │   │   └── scheduler/                    # Scheduled tasks
+│   │   │       └── NotificationScheduler.java
+│   │   └── outbound/                         # Driven adapters (output)
+│   │       ├── config/                       # Configuration adapters
+│   │       │   ├── CompositeConfigRepository.java
+│   │       │   ├── DatabaseConfigRepository.java
+│   │       │   ├── PropertiesConfigRepository.java
+│   │       │   └── VaultConfigRepository.java
+│   │       ├── messaging/                    # Messaging adapters
+│   │       │   ├── EmailSenderAdapter.java
+│   │       │   ├── AwsSesSenderAdapter.java
+│   │       │   ├── SmsSenderAdapter.java
+│   │       │   ├── PushSenderAdapter.java
+│   │       │   ├── ZaloSenderAdapter.java
+│   │       │   ├── DefaultSenderFactory.java
+│   │       │   ├── ThymeleafTemplateRenderer.java
+│   │       │   ├── InMemoryRateLimiter.java
+│   │       │   ├── SpringDomainEventPublisher.java
+│   │       │   └── NotificationDomainEventListener.java
+│   │       └── persistence/                  # Persistence adapters
+│   │           ├── JpaNotificationRepository.java
+│   │           ├── JpaTemplateRepository.java
+│   │           ├── NotificationEntity.java
+│   │           ├── TemplateEntity.java
+│   │           └── NotificationMapper.java
+│   └── config/                               # Spring configuration
+│       ├── ApplicationConfig.java
+│       ├── SenderAutoConfiguration.java
+│       ├── FeatureAutoConfiguration.java
+│       ├── RestApiAutoConfiguration.java
+│       ├── NotificationSenderProperties.java
+│       └── NotificationFeatureProperties.java
+│
+└── NotificationApplication.java              # Spring Boot main class
+```
+
 ## Design Patterns Used
 
 | Pattern | Implementation | Purpose |
 |---------|---------------|---------|
 | **Facade** | `NotificationFacade` | Simplified interface for external clients |
 | **Abstract Factory** | `SenderFactory`, `DefaultSenderFactory` | Create notification senders without specifying concrete classes |
-| **Strategy** | `ConfigSource`, `NotificationSender` | Interchangeable algorithms for config sources and senders |
+| **Strategy** | `ConfigRepository`, `NotificationSenderPort` | Interchangeable algorithms for config sources and senders |
 | **Chain of Responsibility** | `ValidatorChain`, `NotificationValidator` | Sequential validation with each validator handling specific rules |
-| **Composite** | `ConfigRepository` | Treat multiple config sources as one |
+| **Composite** | `CompositeConfigRepository` | Treat multiple config sources as one |
 | **Adapter** | All Sender implementations | Adapt external SDKs to common interface |
-| **Observer** | `NotificationEventBus`, `NotificationEventListener` | Event-driven architecture |
+| **Observer** | `DomainEventPublisher`, `NotificationDomainEventListener` | Event-driven architecture |
 | **Builder** | `NotificationFacade.NotificationBuilder` | Fluent API for building notifications |
 
 ## SOLID Principles
 
 - **Single Responsibility**: Each class has one reason to change
 - **Open/Closed**: New senders/validators can be added without modifying existing code
-- **Liskov Substitution**: All senders implement `NotificationSender` interface
-- **Interface Segregation**: Small, focused interfaces
-- **Dependency Inversion**: High-level modules depend on abstractions (interfaces)
+- **Liskov Substitution**: All senders implement `NotificationSenderPort` interface
+- **Interface Segregation**: Small, focused interfaces (ports)
+- **Dependency Inversion**: Domain depends on abstractions (ports), not implementations
 
 ## Features
 
-- Multi-channel support: Email, SMS, Push, Zalo
-- Multiple providers per channel with automatic failover
-- Template-based content with Thymeleaf
-- Rate limiting per recipient/channel
-- Async and batch processing
-- Scheduled notifications
-- Event-driven architecture with audit logging
-- Configurable from Properties, Database, or Vault
+- ✅ Multi-channel support: Email, SMS, Push, Zalo
+- ✅ Multiple providers per channel with automatic failover
+- ✅ Template-based content with Thymeleaf
+- ✅ Rate limiting per recipient/channel
+- ✅ Async and batch processing
+- ✅ Scheduled notifications
+- ✅ Event-driven architecture with audit logging
+- ✅ Configurable from Properties, Database, or Vault
+- ✅ Feature toggles for REST API, Event Bus, Scheduler
+
+## Feature Toggles
+
+Enable/disable features via configuration:
+
+```properties
+# REST API endpoints
+notification.feature.rest-api.enabled=true
+
+# Event Bus (domain event listeners)
+notification.feature.event-bus.enabled=true
+notification.feature.event-bus.async=true
+
+# Scheduler (background tasks)
+notification.feature.scheduler.enabled=true
+notification.feature.scheduler.batch-size=50
+```
+
+## Sender Configuration
+
+All senders use `@ConfigurationProperties` and `@ConditionalOnProperty`:
+
+```properties
+# SMTP Email
+notification.sender.smtp.enabled=true
+notification.sender.smtp.from=noreply@example.com
+notification.sender.smtp.from-name=Notification Service
+
+# AWS SES
+notification.sender.aws-ses.enabled=false
+notification.sender.aws-ses.region=us-east-1
+notification.sender.aws-ses.access-key=${AWS_ACCESS_KEY}
+notification.sender.aws-ses.secret-key=${AWS_SECRET_KEY}
+
+# Twilio SMS
+notification.sender.twilio.enabled=false
+notification.sender.twilio.account-sid=${TWILIO_ACCOUNT_SID}
+notification.sender.twilio.auth-token=${TWILIO_AUTH_TOKEN}
+notification.sender.twilio.from-number=${TWILIO_FROM_NUMBER}
+
+# Firebase Push
+notification.sender.firebase.enabled=false
+notification.sender.firebase.credentials-path=${FIREBASE_CREDENTIALS_PATH}
+
+# Zalo
+notification.sender.zalo.enabled=false
+notification.sender.zalo.access-token=${ZALO_ACCESS_TOKEN}
+```
 
 ## Quick Start
 
@@ -80,7 +257,7 @@ Enterprise-grade multi-channel notification system built with Spring Boot 3 and 
 # Development mode with H2 database
 mvn spring-boot:run
 
-# Production mode with PostgreSQL
+# Production mode
 mvn spring-boot:run -Dspring.profiles.active=prod
 ```
 
@@ -99,7 +276,7 @@ curl -X POST http://localhost:8080/api/v1/notifications \
     "recipient": "user@example.com",
     "channel": "EMAIL",
     "subject": "Hello",
-    "content": "<h1>Welcome!</h1><p>This is a test email.</p>",
+    "content": "<h1>Welcome!</h1>",
     "priority": "NORMAL"
   }'
 ```
@@ -126,125 +303,19 @@ curl -X POST http://localhost:8080/api/v1/notifications \
     "channel": "EMAIL",
     "templateCode": "welcome-email",
     "templateParams": {
-      "userName": "John Doe",
-      "appName": "MyApp"
+      "userName": "John Doe"
     }
   }'
-```
-
-### Check Rate Limit
-
-```bash
-curl http://localhost:8080/api/v1/notifications/ratelimit/user@example.com/EMAIL
-```
-
-### Bulk Send
-
-```bash
-curl -X POST http://localhost:8080/api/v1/notifications/bulk \
-  -H "Content-Type: application/json" \
-  -d '{
-    "recipients": ["user1@example.com", "user2@example.com"],
-    "channel": "EMAIL",
-    "subject": "Announcement",
-    "content": "Hello everyone!"
-  }'
-```
-
-## Project Structure
-
-```
-src/main/java/com/sample/notif/
-├── api/
-│   ├── controller/          # REST Controllers
-│   └── dto/                 # Request/Response DTOs
-├── config/
-│   └── repository/          # Config sources (Strategy pattern)
-├── domain/
-│   ├── enums/              # Notification enums
-│   └── model/              # Domain entities
-├── event/
-│   └── listeners/          # Event listeners
-├── facade/                 # Facade pattern implementation
-├── ratelimit/              # Rate limiting service
-├── repository/             # JPA repositories
-├── scheduler/              # Scheduled tasks
-├── sender/
-│   ├── email/              # Email senders (SMTP, SES)
-│   ├── sms/                # SMS senders (Twilio)
-│   ├── push/               # Push senders (Firebase)
-│   └── zalo/               # Zalo sender
-├── service/                # Core notification service
-├── template/               # Template engine
-└── validation/             # Validator chain
-    └── validators/         # Individual validators
-```
-
-## Configuration
-
-### Email (SMTP)
-
-```properties
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=${MAIL_USERNAME}
-spring.mail.password=${MAIL_PASSWORD}
-```
-
-### AWS SES
-
-```properties
-notification.sender.aws-ses.enabled=true
-notification.sender.aws-ses.access-key=${AWS_ACCESS_KEY}
-notification.sender.aws-ses.secret-key=${AWS_SECRET_KEY}
-notification.sender.aws-ses.region=us-east-1
-```
-
-### Twilio SMS
-
-```properties
-notification.sender.twilio.enabled=true
-notification.sender.twilio.account-sid=${TWILIO_ACCOUNT_SID}
-notification.sender.twilio.auth-token=${TWILIO_AUTH_TOKEN}
-notification.sender.twilio.from-number=${TWILIO_FROM_NUMBER}
-```
-
-### Firebase Push
-
-```properties
-notification.sender.firebase.enabled=true
-notification.sender.firebase.credentials-path=/path/to/firebase-credentials.json
 ```
 
 ## Adding New Channel
 
-1. Create sender implementing `NotificationSender`
-2. Add to enum `NotificationChannel`
-3. Create validator if needed
-4. Register in Spring context with `@Component`
+1. Create sender implementing `NotificationSenderPort`
+2. Add properties to `NotificationSenderProperties`
+3. Add bean configuration in `SenderAutoConfiguration`
+4. Add validator if needed
 
-Example:
-
-```java
-@Component
-@ConditionalOnProperty(name = "notification.sender.newchannel.enabled", havingValue = "true")
-public class NewChannelSender implements NotificationSender {
-    
-    @Override
-    public String getChannel() { return "newchannel"; }
-    
-    @Override
-    public String getProviderName() { return "new-provider"; }
-    
-    @Override
-    public SendResult send(Notification notification) {
-        // Implementation
-    }
-    
-    @Override
-    public boolean isAvailable() { return true; }
-}
-```
+See [instruction/copilot-instruction.md](instruction/copilot-instruction.md) for detailed AI prompts.
 
 ## License
 

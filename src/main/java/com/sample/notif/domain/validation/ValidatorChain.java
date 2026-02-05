@@ -43,7 +43,7 @@ public class ValidatorChain {
     public ValidationResult validate(NotificationAggregate notification) {
         if (firstValidator == null) {
             log.warn("No validators configured in chain");
-            return ValidationResult.valid();
+            return ValidationResult.success();
         }
         
         log.debug("Starting validation chain for notification: {}", 
@@ -51,7 +51,7 @@ public class ValidatorChain {
         
         ValidationResult result = firstValidator.validate(notification);
         
-        if (result.valid()) {
+        if (result.isValid()) {
             log.debug("Validation passed for notification: {}", notification.getId());
         } else {
             log.debug("Validation failed with {} errors for notification: {}", 
@@ -77,12 +77,31 @@ public class ValidatorChain {
     
     /**
      * Create a default validator chain with standard validators.
+     * Note: This creates validators without IoC/DI. For production use,
+     * prefer using {@link #createDefault(ChannelValidationRegistry)} or
+     * inject a pre-configured ValidatorChain bean.
+     * @deprecated Use createDefault(ChannelValidationRegistry) for full IoC support
      */
+    @Deprecated
     public static ValidatorChain createDefault() {
         return builder()
             .addValidator(new RequiredFieldsValidator())
-            .addValidator(new RecipientFormatValidator())
-            .addValidator(new ContentLengthValidator())
+            .addValidator(new ScheduleValidator())
+            .build();
+    }
+    
+    /**
+     * Create a default validator chain with IoC/DI support.
+     * Uses the provided registry for strategy-based validation.
+     * @param validationRegistry the channel validation registry
+     * @return a fully configured validator chain
+     */
+    public static ValidatorChain createDefault(
+            com.sample.notif.domain.validation.strategy.ChannelValidationRegistry validationRegistry) {
+        return builder()
+            .addValidator(new RequiredFieldsValidator())
+            .addValidator(new RecipientFormatValidator(validationRegistry))
+            .addValidator(new ContentLengthValidator(validationRegistry))
             .addValidator(new ScheduleValidator())
             .build();
     }

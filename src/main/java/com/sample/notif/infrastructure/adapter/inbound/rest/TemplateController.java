@@ -80,7 +80,7 @@ public class TemplateController {
     public ResponseEntity<ManageTemplateUseCase.DeleteResult> delete(@PathVariable String id) {
         var result = templateUseCase.delete(id);
         
-        if (result.success()) {
+        if (result.isSuccess()) {
             return ResponseEntity.ok(result);
         } else {
             return ResponseEntity.badRequest().body(result);

@@ -69,7 +69,7 @@ public class NotificationOrchestrator {
             
             // Step 2: Validate through chain
             ValidationResult validation = validatorChain.validate(notification);
-            if (!validation.valid()) {
+            if (!validation.isValid()) {
                 log.warn("Notification validation failed: {}", validation.getErrorMessage());
                 notification.markAsFailed("Validation failed: " + validation.getErrorMessage());
                 notificationRepository.save(notification);
@@ -258,6 +258,7 @@ public class NotificationOrchestrator {
         NotificationContent content = new NotificationContent(
             request.subject(),
             request.body(),
+            null,
             null
         );
         

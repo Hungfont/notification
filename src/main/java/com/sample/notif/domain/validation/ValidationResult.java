@@ -18,8 +18,15 @@ public record ValidationResult(
     /**
      * Create a successful validation result.
      */
-    public static ValidationResult valid() {
+    public static ValidationResult success() {
         return new ValidationResult(true, List.of());
+    }
+    
+    /**
+     * Check if this validation result is valid.
+     */
+    public boolean isValid() {
+        return valid;
     }
     
     /**
@@ -48,7 +55,7 @@ public record ValidationResult(
      */
     public ValidationResult merge(ValidationResult other) {
         if (this.valid && other.valid) {
-            return ValidationResult.valid();
+            return ValidationResult.success();
         }
         
         List<ValidationError> merged = new ArrayList<>(this.errors);

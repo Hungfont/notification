@@ -3,15 +3,14 @@ package com.sample.notif.infrastructure.scheduler;
 import com.sample.notif.application.port.inbound.ManageNotificationUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 
 /**
  * Scheduled task for processing notifications.
  * Handles pending and scheduled notification processing.
+ * 
+ * Configured via @ConditionalOnProperty in FeatureAutoConfiguration.
  */
-@Component
 public class NotificationScheduler {
     
     private static final Logger log = LoggerFactory.getLogger(NotificationScheduler.class);
@@ -19,10 +18,7 @@ public class NotificationScheduler {
     private final ManageNotificationUseCase manageUseCase;
     private final int batchSize;
     
-    public NotificationScheduler(
-            ManageNotificationUseCase manageUseCase,
-            @Value("${notification.scheduler.batch-size:50}") int batchSize
-    ) {
+    public NotificationScheduler(ManageNotificationUseCase manageUseCase, int batchSize) {
         this.manageUseCase = manageUseCase;
         this.batchSize = batchSize;
     }

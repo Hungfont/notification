@@ -4,6 +4,9 @@ import com.sample.notif.application.service.NotificationOrchestrator;
 import com.sample.notif.domain.port.outbound.*;
 import com.sample.notif.domain.service.NotificationDomainService;
 import com.sample.notif.domain.validation.*;
+import com.sample.notif.domain.validation.strategy.ChannelValidationRegistry;
+import com.sample.notif.infrastructure.adapter.outbound.config.CompositeConfigRepository;
+import com.sample.notif.infrastructure.adapter.outbound.config.PropertiesConfigRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -25,26 +28,15 @@ public class ApplicationConfig {
     
     /**
      * Domain service bean configured with infrastructure dependencies.
+     * Uses IoC/DI for validation registry.
      */
     @Bean
     public NotificationDomainService notificationDomainService(
             RateLimiterPort rateLimiter,
-            TemplateRendererPort templateRenderer
+            TemplateRendererPort templateRenderer,
+            ChannelValidationRegistry validationRegistry
     ) {
-        return new NotificationDomainService(rateLimiter, templateRenderer);
-    }
-    
-    /**
-     * Validator chain with Chain of Responsibility pattern.
-     */
-    @Bean
-    public ValidatorChain validatorChain() {
-        return ValidatorChain.builder()
-            .addValidator(new RequiredFieldsValidator())
-            .addValidator(new RecipientFormatValidator())
-            .addValidator(new ContentLengthValidator())
-            .addValidator(new ScheduleValidator())
-            .build();
+        return new NotificationDomainService(rateLimiter, templateRenderer, validationRegistry);
     }
     
     /**

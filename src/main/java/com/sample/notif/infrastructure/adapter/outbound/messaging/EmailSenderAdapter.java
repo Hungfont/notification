@@ -5,18 +5,17 @@ import com.sample.notif.domain.port.outbound.NotificationSenderPort;
 import com.sample.notif.domain.shared.enums.NotificationChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.stereotype.Component;
 
 import jakarta.mail.internet.MimeMessage;
 
 /**
  * Email sender adapter using Spring Mail.
  * Implements NotificationSenderPort for email channel.
+ * 
+ * Configured via @ConditionalOnProperty in SenderAutoConfiguration.
  */
-@Component
 public class EmailSenderAdapter implements NotificationSenderPort {
     
     private static final Logger log = LoggerFactory.getLogger(EmailSenderAdapter.class);
@@ -25,11 +24,7 @@ public class EmailSenderAdapter implements NotificationSenderPort {
     private final String fromAddress;
     private final String fromName;
     
-    public EmailSenderAdapter(
-            JavaMailSender mailSender,
-            @Value("${notification.email.from.address:noreply@example.com}") String fromAddress,
-            @Value("${notification.email.from.name:Notification Service}") String fromName
-    ) {
+    public EmailSenderAdapter(JavaMailSender mailSender, String fromAddress, String fromName) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
         this.fromName = fromName;

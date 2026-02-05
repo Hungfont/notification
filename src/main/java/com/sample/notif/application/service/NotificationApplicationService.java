@@ -60,12 +60,13 @@ public class NotificationApplicationService implements SendNotificationUseCase, 
             NotificationContent content = new NotificationContent(
                 command.subject(),
                 command.body(),
+                null,
                 null
             );
             
             // Validate content for channel
             var validation = domainService.validateForChannel(content, command.channel());
-            if (!validation.valid()) {
+            if (!validation.isValid()) {
                 return SendNotificationResult.failure("VALIDATION_ERROR", validation.getErrorMessage());
             }
             
@@ -116,6 +117,7 @@ public class NotificationApplicationService implements SendNotificationUseCase, 
             NotificationContent content = new NotificationContent(
                 command.subject(),
                 command.body(),
+                null,
                 null
             );
             

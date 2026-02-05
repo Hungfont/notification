@@ -5,13 +5,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.stereotype.Component;
 
 /**
  * Event listener for notification domain events.
  * Handles cross-cutting concerns like auditing, metrics, and notifications.
+ * 
+ * Configured via @ConditionalOnProperty in FeatureAutoConfiguration.
  */
-@Component
 public class NotificationDomainEventListener {
     
     private static final Logger log = LoggerFactory.getLogger(NotificationDomainEventListener.class);

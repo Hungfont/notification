@@ -8,16 +8,15 @@ import com.twilio.rest.api.v2010.account.Message;
 import com.twilio.type.PhoneNumber;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
 
 /**
  * SMS sender adapter using Twilio.
  * Implements NotificationSenderPort for SMS channel.
+ * 
+ * Configured via @ConditionalOnProperty in SenderAutoConfiguration.
  */
-@Component
 public class SmsSenderAdapter implements NotificationSenderPort {
     
     private static final Logger log = LoggerFactory.getLogger(SmsSenderAdapter.class);
@@ -27,11 +26,7 @@ public class SmsSenderAdapter implements NotificationSenderPort {
     private final String fromNumber;
     private boolean initialized = false;
     
-    public SmsSenderAdapter(
-            @Value("${notification.sms.twilio.account-sid:}") String accountSid,
-            @Value("${notification.sms.twilio.auth-token:}") String authToken,
-            @Value("${notification.sms.twilio.from-number:}") String fromNumber
-    ) {
+    public SmsSenderAdapter(String accountSid, String authToken, String fromNumber) {
         this.accountSid = accountSid;
         this.authToken = authToken;
         this.fromNumber = fromNumber;

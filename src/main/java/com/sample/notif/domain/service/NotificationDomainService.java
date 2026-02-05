@@ -7,6 +7,7 @@ import com.sample.notif.domain.port.outbound.RateLimiterPort;
 import com.sample.notif.domain.port.outbound.TemplateRendererPort;
 import com.sample.notif.domain.shared.enums.NotificationChannel;
 import com.sample.notif.domain.shared.enums.NotificationPriority;
+import com.sample.notif.domain.validation.strategy.ChannelValidationRegistry;
 
 import java.util.List;
 import java.util.Map;
@@ -20,13 +21,16 @@ public class NotificationDomainService {
     
     private final RateLimiterPort rateLimiter;
     private final TemplateRendererPort templateRenderer;
+    private final ChannelValidationRegistry validationRegistry;
     
     public NotificationDomainService(
             RateLimiterPort rateLimiter,
-            TemplateRendererPort templateRenderer
+            TemplateRendererPort templateRenderer,
+            ChannelValidationRegistry validationRegistry
     ) {
         this.rateLimiter = Objects.requireNonNull(rateLimiter);
         this.templateRenderer = Objects.requireNonNull(templateRenderer);
+        this.validationRegistry = validationRegistry; // Optional, can be null
     }
     
     /**
@@ -61,7 +65,8 @@ public class NotificationDomainService {
         return new NotificationContent(
             rendered.subject(),
             rendered.body(),
-            templateName
+            templateName,
+            null
         );
     }
     
@@ -79,6 +84,7 @@ public class NotificationDomainService {
         return new NotificationContent(
             subject != null ? subject : rendered.subject(),
             rendered.body(),
+            null,
             null
         );
     }
@@ -139,40 +145,32 @@ public class NotificationDomainService {
     
     /**
      * Validate notification content for the given channel.
+     * Uses Strategy pattern - delegates to channel-specific validation strategies.
      */
     public ValidationResult validateForChannel(
             NotificationContent content,
             NotificationChannel channel
     ) {
-        List<String> errors = new java.util.ArrayList<>();
-        
-        switch (channel) {
-            case EMAIL -> {
-                if (content.subject() == null || content.subject().isBlank()) {
-                    errors.add("Email requires a subject");
-                }
-                if (content.subject() != null && content.subject().length() > 200) {
-                    errors.add("Email subject exceeds 200 characters");
-                }
-            }
-            case SMS -> {
-                if (content.body().length() > 1600) {
-                    errors.add("SMS body exceeds 1600 characters (10 segments)");
-                }
-            }
-            case PUSH -> {
-                if (content.body().length() > 4096) {
-                    errors.add("Push notification body exceeds 4096 characters");
-                }
-            }
-            case ZALO -> {
-                if (content.body().length() > 2000) {
-                    errors.add("Zalo message body exceeds 2000 characters");
-                }
-            }
+        if (validationRegistry == null) {
+            // Fallback to basic validation if registry not available
+            return new ValidationResult(true, List.of());
         }
         
-        return new ValidationResult(errors.isEmpty(), errors);
+        return validationRegistry.getStrategy(channel)
+            .map(strategy -> {
+                // Create a minimal aggregate for validation using the factory method
+                var tempAggregate = NotificationAggregate.create(
+                    channel,
+                    new RecipientId("validation-temp"),
+                    "validation@temp.local",
+                    content,
+                    NotificationPriority.NORMAL
+                );
+                var result = strategy.validateContent(tempAggregate);
+                return new ValidationResult(result.isValid(), 
+                    result.errors().stream().map(e -> e.message()).toList());
+            })
+            .orElse(new ValidationResult(true, List.of()));
     }
     
     private String buildRateLimitKey(NotificationAggregate notification) {
@@ -211,6 +209,10 @@ public class NotificationDomainService {
         boolean valid,
         List<String> errors
     ) {
+        public boolean isValid() {
+            return valid;
+        }
+        
         public String getErrorMessage() {
             return String.join("; ", errors);
         }

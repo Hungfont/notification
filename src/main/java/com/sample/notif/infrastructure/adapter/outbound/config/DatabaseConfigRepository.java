@@ -1,4 +1,4 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.adapter.outbound.config;
 
 import com.sample.notif.domain.port.outbound.ConfigRepository;
 import org.slf4j.Logger;

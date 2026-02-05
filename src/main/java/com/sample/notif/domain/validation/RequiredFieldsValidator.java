@@ -29,7 +29,7 @@ public class RequiredFieldsValidator extends AbstractNotificationValidator {
             return ValidationResult.invalid("REQUIRED_FIELD", "Notification cannot be null");
         }
         
-        ValidationResult result = ValidationResult.valid();
+        ValidationResult result = ValidationResult.success();
         
         if (notification.getChannel() == null) {
             result = result.merge(ValidationResult.invalid(

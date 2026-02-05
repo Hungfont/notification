@@ -24,7 +24,7 @@ public class NotificationMapper {
             .recipientAddress(aggregate.getRecipientAddress())
             .subject(aggregate.getContent().subject())
             .body(aggregate.getContent().body())
-            .templateName(aggregate.getContent().templateName())
+            .templateName(aggregate.getContent().templateCode())
             .status(aggregate.getStatus().name())
             .priority(aggregate.getPriority().name())
             .externalId(aggregate.getExternalId())
@@ -47,7 +47,8 @@ public class NotificationMapper {
         NotificationContent content = new NotificationContent(
             entity.getSubject(),
             entity.getBody(),
-            entity.getTemplateName()
+            entity.getTemplateName(),
+            null
         );
         
         NotificationMetadata metadata = new NotificationMetadata(entity.getMetadata());

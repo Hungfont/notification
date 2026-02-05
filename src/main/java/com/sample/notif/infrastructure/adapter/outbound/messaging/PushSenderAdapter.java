@@ -9,13 +9,13 @@ import com.sample.notif.domain.port.outbound.NotificationSenderPort;
 import com.sample.notif.domain.shared.enums.NotificationChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 /**
  * Push notification sender adapter using Firebase Cloud Messaging.
  * Implements NotificationSenderPort for PUSH channel.
+ * 
+ * Configured via @ConditionalOnProperty in SenderAutoConfiguration.
  */
-@Component
 public class PushSenderAdapter implements NotificationSenderPort {
     
     private static final Logger log = LoggerFactory.getLogger(PushSenderAdapter.class);

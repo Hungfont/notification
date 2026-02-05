@@ -27,7 +27,7 @@ public class SpringDomainEventPublisher implements DomainEventPublisher {
     @Override
     public void publish(DomainEvent event) {
         log.debug("Publishing domain event: {} for aggregate: {}", 
-            event.getClass().getSimpleName(), event.aggregateId());
+            event.getClass().getSimpleName(), event.getAggregateId());
         
         try {
             eventPublisher.publishEvent(event);

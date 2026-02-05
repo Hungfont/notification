@@ -215,8 +215,13 @@ public class TemplateAggregate {
         }
         
         @Override
-        public String aggregateId() {
+        public String getAggregateId() {
             return templateId.value();
+        }
+        
+        @Override
+        public String getEventType() {
+            return "TemplateCreated";
         }
     }
     
@@ -231,8 +236,13 @@ public class TemplateAggregate {
         }
         
         @Override
-        public String aggregateId() {
+        public String getAggregateId() {
             return templateId.value();
+        }
+        
+        @Override
+        public String getEventType() {
+            return "TemplateUpdated";
         }
     }
     
@@ -246,8 +256,13 @@ public class TemplateAggregate {
         }
         
         @Override
-        public String aggregateId() {
+        public String getAggregateId() {
             return templateId.value();
+        }
+        
+        @Override
+        public String getEventType() {
+            return "TemplateActivated";
         }
     }
     
@@ -261,8 +276,13 @@ public class TemplateAggregate {
         }
         
         @Override
-        public String aggregateId() {
+        public String getAggregateId() {
             return templateId.value();
+        }
+        
+        @Override
+        public String getEventType() {
+            return "TemplateDeactivated";
         }
     }
 }

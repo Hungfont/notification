@@ -50,14 +50,12 @@ public class ThymeleafTemplateRenderer implements TemplateRendererPort {
         Context context = createContext(variables);
         
         try {
-            // Process inline template string
-            String rendered = templateEngine.process(
-                "inline", 
-                new java.util.HashSet<>(java.util.List.of(
-                    new org.thymeleaf.templateresource.StringTemplateResource(templateContent)
-                )),
-                context
+            // Process inline template string using TemplateSpec
+            org.thymeleaf.TemplateSpec templateSpec = new org.thymeleaf.TemplateSpec(
+                templateContent, 
+                org.thymeleaf.templatemode.TemplateMode.HTML
             );
+            String rendered = templateEngine.process(templateSpec, context);
             
             boolean isHtml = rendered.contains("<html") || rendered.contains("<body") || 
                             rendered.contains("<div") || rendered.contains("<p");
@@ -74,15 +72,11 @@ public class ThymeleafTemplateRenderer implements TemplateRendererPort {
     @Override
     public boolean templateExists(String templateName) {
         try {
-            templateEngine.getConfiguration()
-                .getTemplateResolver()
-                .resolveTemplate(
-                    templateEngine.getConfiguration(),
-                    null,
-                    templateName,
-                    null
-                );
+            // Check if template can be resolved by attempting to get it
+            templateEngine.process(templateName, new Context());
             return true;
+        } catch (org.thymeleaf.exceptions.TemplateInputException e) {
+            return false;
         } catch (Exception e) {
             return false;
         }

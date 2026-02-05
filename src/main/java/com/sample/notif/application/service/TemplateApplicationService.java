@@ -116,11 +116,11 @@ public class TemplateApplicationService implements ManageTemplateUseCase {
         log.info("Deleting template: {}", templateId);
         
         if (!templateRepository.findById(TemplateId.of(templateId)).isPresent()) {
-            return DeleteResult.failure("Template not found");
+            return DeleteResult.failed("Template not found");
         }
         
         templateRepository.deleteById(TemplateId.of(templateId));
-        return DeleteResult.success();
+        return DeleteResult.deleted();
     }
     
     @Override

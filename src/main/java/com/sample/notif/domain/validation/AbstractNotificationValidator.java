@@ -22,7 +22,7 @@ public abstract class AbstractNotificationValidator implements NotificationValid
         ValidationResult result = doValidate(notification);
         
         // If validation failed and should stop chain, return immediately
-        if (!result.valid() && stopOnFailure()) {
+        if (!result.isValid() && stopOnFailure()) {
             return result;
         }
         

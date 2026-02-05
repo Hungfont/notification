@@ -110,12 +110,16 @@ public interface ManageTemplateUseCase {
         boolean success,
         String message
     ) {
-        public static DeleteResult success() {
+        public static DeleteResult deleted() {
             return new DeleteResult(true, "Template deleted");
         }
         
-        public static DeleteResult failure(String message) {
+        public static DeleteResult failed(String message) {
             return new DeleteResult(false, message);
+        }
+        
+        public boolean isSuccess() {
+            return success;
         }
     }
     

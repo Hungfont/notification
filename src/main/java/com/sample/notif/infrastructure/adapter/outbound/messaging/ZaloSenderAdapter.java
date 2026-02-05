@@ -5,9 +5,7 @@ import com.sample.notif.domain.port.outbound.NotificationSenderPort;
 import com.sample.notif.domain.shared.enums.NotificationChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
@@ -16,8 +14,9 @@ import java.util.Map;
 /**
  * Zalo notification sender adapter.
  * Implements NotificationSenderPort for ZALO channel using Zalo OA API.
+ * 
+ * Configured via @ConditionalOnProperty in SenderAutoConfiguration.
  */
-@Component
 public class ZaloSenderAdapter implements NotificationSenderPort {
     
     private static final Logger log = LoggerFactory.getLogger(ZaloSenderAdapter.class);
@@ -27,9 +26,7 @@ public class ZaloSenderAdapter implements NotificationSenderPort {
     private final String accessToken;
     private final boolean initialized;
     
-    public ZaloSenderAdapter(
-            @Value("${notification.zalo.access-token:}") String accessToken
-    ) {
+    public ZaloSenderAdapter(String accessToken) {
         this.restTemplate = new RestTemplate();
         this.accessToken = accessToken;
         this.initialized = accessToken != null && !accessToken.isBlank();

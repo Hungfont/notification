@@ -1,4 +1,4 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.autoconfig;
 
 import com.sample.notif.domain.shared.enums.NotificationChannel;
 import com.sample.notif.domain.validation.strategy.ChannelValidationRegistry;

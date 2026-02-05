@@ -12,8 +12,9 @@ This document contains AI prompts to help implement similar patterns in other pr
 4. [Adding New Sender/Adapter](#4-adding-new-senderadapter)
 5. [Validation Chain Pattern](#5-validation-chain-pattern)
 6. [Strategy Pattern with IoC/DI](#51-strategy-pattern-with-iocdi-replacing-switchcase)
-7. [Domain Events Pattern](#6-domain-events-pattern)
-8. [Repository Pattern](#7-repository-pattern)
+7. [Composite Pattern for Config Loading](#52-composite-pattern-with-di-for-configuration-loading)
+8. [Domain Events Pattern](#6-domain-events-pattern)
+9. [Repository Pattern](#7-repository-pattern)
 
 ---
 
@@ -547,6 +548,215 @@ To add a new channel:
 1. Create new strategy class implementing ChannelValidationStrategy
 2. Add @Bean method in ValidationStrategyConfiguration
 3. Done! No other code changes needed.
+```
+
+---
+
+## 5.2. Composite Pattern with DI for Configuration Loading
+
+### Prompt: Implement hierarchical configuration loading with Composite Pattern
+
+```
+Implement a hierarchical configuration loading system using Composite Pattern with Spring DI.
+
+This pattern is ideal when:
+- Configuration comes from multiple sources (properties, database, Redis, env vars)
+- Each source has a priority (higher overrides lower)
+- Sources should be conditionally enabled/disabled
+- New sources can be added without modifying existing code
+
+Architecture (Hexagonal):
+- PORT: ConfigRepository interface in domain layer
+- ADAPTERS: RedisConfigRepository, DatabaseConfigRepository, etc. in infrastructure
+- COMPOSITE: CompositeConfigRepository combines all adapters
+
+Priority Order (example):
+- Redis (400) - runtime overrides, instant propagation
+- Environment (300) - system properties (-D), env vars
+- Database (200) - persistent runtime config
+- Properties (100) - defaults from application.properties
+
+Steps to implement:
+
+1. CREATE PORT INTERFACE in domain layer:
+   public interface ConfigRepository {
+       Optional<String> get(String key);
+       Map<String, String> getByPrefix(String prefix);
+       Set<String> getKeys();
+       int getPriority();          // For ordering
+       String getSourceName();     // For logging
+       boolean isAvailable();      // Health check
+       default void refresh() {}   // Reload cache
+   }
+
+2. CREATE ADAPTER IMPLEMENTATIONS in infrastructure layer:
+   
+   // Properties Adapter (lowest priority)
+   public class PropertiesConfigRepository implements ConfigRepository {
+       private final Environment environment;
+       private final int priority;
+       
+       @Override
+       public int getPriority() { return priority; }  // 100
+       
+       @Override
+       public Optional<String> get(String key) {
+           return Optional.ofNullable(environment.getProperty(key));
+       }
+   }
+   
+   // Database Adapter (persistent runtime)
+   public class DatabaseConfigRepository implements ConfigRepository {
+       private final JdbcTemplate jdbcTemplate;
+       
+       @Override
+       public int getPriority() { return 200; }
+       // SQL queries to notification_config table
+   }
+   
+   // Environment Adapter (env vars, system props)
+   public class EnvironmentConfigRepository implements ConfigRepository {
+       @Override
+       public int getPriority() { return 300; }
+       
+       @Override
+       public Optional<String> get(String key) {
+           // Try System.getProperty first, then System.getenv
+           String value = System.getProperty(key);
+           if (value == null) {
+               value = System.getenv(toEnvKey(key));
+           }
+           return Optional.ofNullable(value);
+       }
+       
+       // notification.sender.smtp.enabled → NOTIFICATION_SENDER_SMTP_ENABLED
+       private String toEnvKey(String propertyKey) {
+           return propertyKey.toUpperCase().replace('.', '_');
+       }
+   }
+   
+   // Redis Adapter (highest priority - runtime overrides)
+   public class RedisConfigRepository implements ConfigRepository {
+       private final RedisTemplate<String, Object> redisTemplate;
+       private static final String CONFIG_PREFIX = "config:";
+       
+       @Override
+       public int getPriority() { return 400; }
+       
+       @Override
+       public Optional<String> get(String key) {
+           Object value = redisTemplate.opsForValue().get(CONFIG_PREFIX + key);
+           return Optional.ofNullable(value).map(String::valueOf);
+       }
+       
+       // Write operations for runtime updates
+       public void set(String key, String value, long ttlSeconds) {
+           redisTemplate.opsForValue().set(
+               CONFIG_PREFIX + key, value, ttlSeconds, TimeUnit.SECONDS);
+       }
+   }
+
+3. CREATE COMPOSITE in infrastructure layer:
+   public class CompositeConfigRepository implements ConfigRepository {
+       private final List<ConfigRepository> repositories;
+       
+       public CompositeConfigRepository(List<ConfigRepository> repositories) {
+           // Sort by priority descending (highest first)
+           this.repositories = repositories.stream()
+               .filter(ConfigRepository::isAvailable)
+               .sorted(Comparator.comparingInt(ConfigRepository::getPriority).reversed())
+               .toList();
+       }
+       
+       @Override
+       public Optional<String> get(String key) {
+           // Return first non-empty value (highest priority wins)
+           for (ConfigRepository repo : repositories) {
+               Optional<String> value = repo.get(key);
+               if (value.isPresent()) {
+                   return value;
+               }
+           }
+           return Optional.empty();
+       }
+       
+       public List<String> getActiveSources() {
+           return repositories.stream()
+               .map(ConfigRepository::getSourceName)
+               .toList();
+       }
+   }
+
+4. CREATE AUTO-CONFIGURATION with conditional beans:
+   @Configuration
+   public class ConfigRepositoryAutoConfiguration {
+       
+       // Adapter beans with @Order for priority
+       @Bean
+       @Order(100)
+       public ConfigRepository propertiesConfigRepository(Environment env) {
+           return new PropertiesConfigRepository(env, 100);
+       }
+       
+       @Bean
+       @Order(200)
+       @ConditionalOnBean(JdbcTemplate.class)
+       @ConditionalOnProperty(prefix = "notification.config.database", 
+                              name = "enabled", havingValue = "true")
+       public ConfigRepository databaseConfigRepository(JdbcTemplate jdbc) {
+           return new DatabaseConfigRepository(jdbc, "notification_config", 200);
+       }
+       
+       @Bean
+       @Order(300)
+       @ConditionalOnProperty(prefix = "notification.config.environment",
+                              name = "enabled", havingValue = "true", 
+                              matchIfMissing = true)
+       public ConfigRepository environmentConfigRepository() {
+           return new EnvironmentConfigRepository(300);
+       }
+       
+       @Bean
+       @Order(400)
+       @ConditionalOnBean(RedisTemplate.class)
+       @ConditionalOnProperty(prefix = "notification.cache.redis",
+                              name = "enabled", havingValue = "true")
+       public ConfigRepository redisConfigRepository(RedisTemplate<String, Object> redis) {
+           return new RedisConfigRepository(redis, 400);
+       }
+       
+       // PRIMARY composite bean - auto-discovers all ConfigRepository beans
+       @Bean
+       @Primary
+       public ConfigRepository compositeConfigRepository(List<ConfigRepository> repos) {
+           // Filter out composite itself to avoid circular reference
+           List<ConfigRepository> adapters = repos.stream()
+               .filter(r -> !(r instanceof CompositeConfigRepository))
+               .toList();
+           return new CompositeConfigRepository(adapters);
+       }
+   }
+
+5. CONFIGURATION in application.properties:
+   # Config Repository Sources
+   # Priority: Redis (400) > Environment (300) > Database (200) > Properties (100)
+   notification.config.environment.enabled=true
+   notification.config.database.enabled=true
+   notification.cache.redis.enabled=false  # Enable for Redis source
+
+Benefits:
+- ✅ Hexagonal Architecture - Port in domain, Adapters in infrastructure
+- ✅ Composite Pattern - Multiple sources combined as one
+- ✅ Strategy Pattern - Each source is interchangeable
+- ✅ DI Auto-discovery - Spring injects List<ConfigRepository>
+- ✅ Conditional Loading - @ConditionalOnProperty enables/disables sources
+- ✅ Open/Closed - Add new sources without modifying existing code
+- ✅ Runtime Updates - Redis allows instant config changes
+
+To add a new config source:
+1. Create adapter implementing ConfigRepository
+2. Add @Bean method with @Order and @ConditionalOnProperty
+3. Done! CompositeConfigRepository auto-discovers it.
 ```
 
 ---

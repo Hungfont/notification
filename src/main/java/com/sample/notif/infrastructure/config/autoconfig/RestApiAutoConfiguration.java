@@ -1,4 +1,4 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.autoconfig;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

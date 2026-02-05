@@ -253,9 +253,20 @@ The project loads configuration dynamically through a **ConfigRepository** port 
 
 Active sources are combined with the following priority (highest first):
 
-1. **VaultConfigRepository** – secrets store (API keys, credentials), priority ≈ 300
-2. **DatabaseConfigRepository** – runtime configuration stored in a table, priority ≈ 200
-3. **PropertiesConfigRepository** – Spring `Environment` (application.properties/yaml), priority ≈ 100
+| Priority | Source                     | Description                                                    |
+|----------|----------------------------|----------------------------------------------------------------|
+| **400**  | `RedisConfigRepository`    | Real-time config updates, instant propagation across instances |
+| **300**  | `EnvironmentConfigRepository` | System Properties (`-D`) and Environment Variables          |
+| **200**  | `DatabaseConfigRepository` | Runtime configuration stored in `notification_config` table   |
+| **100**  | `PropertiesConfigRepository` | Spring Environment (`application.properties`, `.env` files) |
+
+```
+Config Lookup: Redis → Environment → Database → Properties
+                ▲          ▲            ▲           ▲
+              (400)      (300)        (200)       (100)
+            Runtime    -D flags    DB Table     Defaults
+            Override   Env Vars    Runtime      app.props
+```
 
 All lookups go through CompositeConfigRepository:
 
@@ -269,26 +280,59 @@ The composite repository is created in [src/main/java/com/sample/notif/infrastru
 
 ```java
 @Bean
-public ConfigRepository configRepository(Environment environment) {
-  return CompositeConfigRepository.builder()
-    .addRepository(new PropertiesConfigRepository(environment, 100))
-    // Add DatabaseConfigRepository and VaultConfigRepository as needed
-    .build();
+public ConfigRepository configRepository(
+        Environment environment,
+        JdbcTemplate jdbcTemplate,
+        @Autowired(required = false) RedisTemplate<String, Object> redisTemplate,
+        RedisCacheProperties redisCacheProperties) {
+    
+    CompositeConfigRepository.Builder builder = CompositeConfigRepository.builder();
+    
+    // Priority 100: Properties (defaults from application.properties)
+    builder.addRepository(new PropertiesConfigRepository(environment, 100));
+    
+    // Priority 200: Database (persistent runtime config)
+    builder.addRepository(new DatabaseConfigRepository(jdbcTemplate, "notification_config", 200, 60000));
+    
+    // Priority 300: Environment variables and System properties
+    builder.addRepository(new EnvironmentConfigRepository(300));
+    
+    // Priority 400: Redis (highest - for runtime config changes)
+    if (redisCacheProperties.enabled() && redisTemplate != null) {
+        builder.addRepository(new RedisConfigRepository(redisTemplate, 400));
+    }
+    
+    return builder.build();
 }
 ```
 
-To enable additional sources, extend the builder:
+### Using Redis for Runtime Config Updates
+
+When Redis is enabled, you can update configuration at runtime without restarting:
 
 ```java
-@Bean
-public ConfigRepository configRepository(Environment environment, JdbcTemplate jdbcTemplate) {
-  return CompositeConfigRepository.builder()
-    .addRepository(new PropertiesConfigRepository(environment, 100))
-    .addRepository(new DatabaseConfigRepository(jdbcTemplate, "notification_config", 200, 60_000L))
-    // .addRepository(new VaultConfigRepository(vaultUrl, vaultToken, 300))
-    .build();
-}
+@Autowired
+private RedisConfigRepository redisConfigRepository;
+
+// Set a runtime config (1 hour TTL by default)
+redisConfigRepository.set("notification.sender.email.enabled", "false");
+
+// Set with custom TTL (5 minutes)
+redisConfigRepository.set("notification.rate-limit.max-per-minute", "50", 300);
+
+// Delete a runtime override (falls back to lower priority sources)
+redisConfigRepository.delete("notification.sender.email.enabled");
 ```
+
+### Environment Variable Mapping
+
+Environment variables are automatically mapped from property format:
+
+| Property Key                              | Environment Variable                      |
+|-------------------------------------------|-------------------------------------------|
+| `notification.sender.smtp.enabled`        | `NOTIFICATION_SENDER_SMTP_ENABLED`        |
+| `notification.cache.redis.host`           | `NOTIFICATION_CACHE_REDIS_HOST`           |
+| `spring.datasource.url`                   | `SPRING_DATASOURCE_URL`                   |
 
 ### Database-backed Configuration
 

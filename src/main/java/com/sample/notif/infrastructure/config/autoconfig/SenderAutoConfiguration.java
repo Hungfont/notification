@@ -1,6 +1,7 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.autoconfig;
 
 import com.sample.notif.infrastructure.adapter.outbound.messaging.*;
+import com.sample.notif.infrastructure.config.properties.NotificationSenderProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

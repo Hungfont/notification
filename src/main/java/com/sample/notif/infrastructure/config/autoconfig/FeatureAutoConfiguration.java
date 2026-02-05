@@ -1,8 +1,9 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.autoconfig;
 
 import com.sample.notif.application.port.inbound.ManageNotificationUseCase;
 import com.sample.notif.infrastructure.adapter.inbound.scheduler.NotificationScheduler;
 import com.sample.notif.infrastructure.adapter.outbound.messaging.NotificationDomainEventListener;
+import com.sample.notif.infrastructure.config.properties.NotificationFeatureProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

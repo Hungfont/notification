@@ -5,30 +5,37 @@ import com.sample.notif.domain.port.outbound.*;
 import com.sample.notif.domain.service.NotificationDomainService;
 import com.sample.notif.domain.validation.*;
 import com.sample.notif.domain.validation.strategy.ChannelValidationRegistry;
-import com.sample.notif.infrastructure.adapter.outbound.config.CompositeConfigRepository;
-import com.sample.notif.infrastructure.adapter.outbound.config.PropertiesConfigRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
-import java.util.List;
 import java.util.concurrent.Executor;
 
 /**
  * Main application configuration.
- * Configures beans, thread pools, and other infrastructure concerns.
+ * 
+ * Hexagonal Architecture:
+ * - This class wires domain services with infrastructure adapters via DI
+ * - Domain services depend on PORTS (interfaces)
+ * - Spring injects ADAPTERS (implementations) at runtime
+ * 
+ * ConfigRepository beans are configured separately in ConfigRepositoryAutoConfiguration
+ * to maintain clean separation of concerns.
  */
 @Configuration
 @EnableAsync
 @EnableScheduling
 public class ApplicationConfig {
     
+    private static final Logger log = LoggerFactory.getLogger(ApplicationConfig.class);
+    
     /**
      * Domain service bean configured with infrastructure dependencies.
-     * Uses IoC/DI for validation registry.
+     * Uses IoC/DI for validation registry - ports injected as adapters.
      */
     @Bean
     public NotificationDomainService notificationDomainService(
@@ -40,18 +47,8 @@ public class ApplicationConfig {
     }
     
     /**
-     * Composite config repository with Strategy pattern.
-     */
-    @Bean
-    public ConfigRepository configRepository(Environment environment) {
-        return CompositeConfigRepository.builder()
-            .addRepository(new PropertiesConfigRepository(environment, 100))
-            // Add DatabaseConfigRepository and VaultConfigRepository as needed
-            .build();
-    }
-    
-    /**
      * Notification orchestrator - central workflow coordinator.
+     * All dependencies are ports that will be satisfied by adapters via DI.
      */
     @Bean
     public NotificationOrchestrator notificationOrchestrator(

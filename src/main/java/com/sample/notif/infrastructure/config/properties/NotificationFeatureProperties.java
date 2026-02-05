@@ -1,11 +1,11 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Configuration properties for notification features.
  * Uses @ConfigurationProperties for type-safe configuration binding.
+ * Default values are defined in application.properties file.
  */
 @ConfigurationProperties(prefix = "notification.feature")
 public record NotificationFeatureProperties(
@@ -18,24 +18,24 @@ public record NotificationFeatureProperties(
      * REST API feature configuration.
      */
     public record RestApiProperties(
-        @DefaultValue("true") boolean enabled
+        boolean enabled
     ) {}
     
     /**
      * Event Bus feature configuration.
      */
     public record EventBusProperties(
-        @DefaultValue("true") boolean enabled,
-        @DefaultValue("true") boolean async
+        boolean enabled,
+        boolean async
     ) {}
     
     /**
      * Scheduler feature configuration.
      */
     public record SchedulerProperties(
-        @DefaultValue("true") boolean enabled,
-        @DefaultValue("50") int batchSize,
-        @DefaultValue("5000") long pendingDelay,
-        @DefaultValue("60000") long scheduledDelay
+        boolean enabled,
+        int batchSize,
+        long pendingDelay,
+        long scheduledDelay
     ) {}
 }

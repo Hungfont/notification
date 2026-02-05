@@ -1,11 +1,11 @@
-package com.sample.notif.infrastructure.config;
+package com.sample.notif.infrastructure.config.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Configuration properties for notification senders.
  * Uses @ConfigurationProperties for type-safe configuration binding.
+ * Default values are defined in application.properties file.
  */
 @ConfigurationProperties(prefix = "notification.sender")
 public record NotificationSenderProperties(
@@ -20,20 +20,20 @@ public record NotificationSenderProperties(
      * SMTP Email sender configuration.
      */
     public record SmtpProperties(
-        @DefaultValue("false") boolean enabled,
-        @DefaultValue("noreply@example.com") String from,
-        @DefaultValue("Notification Service") String fromName
+        boolean enabled,
+        String from,
+        String fromName
     ) {}
     
     /**
      * AWS SES sender configuration.
      */
     public record AwsSesProperties(
-        @DefaultValue("false") boolean enabled,
+        boolean enabled,
         String accessKey,
         String secretKey,
-        @DefaultValue("us-east-1") String region,
-        @DefaultValue("noreply@example.com") String from,
+        String region,
+        String from,
         String configurationSet
     ) {}
     
@@ -41,7 +41,7 @@ public record NotificationSenderProperties(
      * Twilio SMS sender configuration.
      */
     public record TwilioProperties(
-        @DefaultValue("false") boolean enabled,
+        boolean enabled,
         String accountSid,
         String authToken,
         String fromNumber
@@ -51,7 +51,7 @@ public record NotificationSenderProperties(
      * Firebase Push sender configuration.
      */
     public record FirebaseProperties(
-        @DefaultValue("false") boolean enabled,
+        boolean enabled,
         String credentialsPath
     ) {}
     
@@ -59,7 +59,7 @@ public record NotificationSenderProperties(
      * Zalo sender configuration.
      */
     public record ZaloProperties(
-        @DefaultValue("false") boolean enabled,
+        boolean enabled,
         String accessToken,
         String oaId
     ) {}
